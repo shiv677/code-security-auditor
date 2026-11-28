@@ -1,4 +1,4 @@
-# Code Security Auditor - Qwen2.5-Coder LoRA Fine-Tuning
+# Code Security Auditor - Qwen2.5-Coder LoRA Fine-Tuning (v2 Multilingual Expansion)
 # scripts/train_lora.py
 
 import json
@@ -15,8 +15,19 @@ from transformers import (
 )
 
 BASE_MODEL = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
-DATASET_PATH = os.path.join(os.path.dirname(__file__), "..", "dataset", "train_dataset.jsonl")
-OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "output", "qwen2.5-coder-security-lora")
+MULTI_DATASET_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "dataset", "train_dataset_multilingual.jsonl"
+)
+FALLBACK_DATASET_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "dataset", "train_dataset.jsonl"
+)
+DATASET_PATH = (
+    MULTI_DATASET_PATH if os.path.exists(MULTI_DATASET_PATH) else FALLBACK_DATASET_PATH
+)
+OUTPUT_DIR = os.path.join(
+    os.path.dirname(__file__), "..", "output", "qwen2.5-coder-security-lora"
+)
+
 
 def load_jsonl_dataset(filepath):
     records = []
@@ -25,6 +36,7 @@ def load_jsonl_dataset(filepath):
             if line.strip():
                 records.append(json.loads(line))
     return Dataset.from_list(records)
+
 
 def format_chat_records(batch, tokenizer):
     texts = []
@@ -35,9 +47,10 @@ def format_chat_records(batch, tokenizer):
             add_generation_prompt=False,
         )
         texts.append(formatted)
-    encodings = tokenizer(texts, truncation=True, max_length=1536)
+    encodings = tokenizer(texts, truncation=True, max_length=768)
     encodings["labels"] = [ids.copy() for ids in encodings["input_ids"]]
     return encodings
+
 
 def main():
     print(f"[1/5] Loading tokenizer: {BASE_MODEL}")
@@ -45,8 +58,9 @@ def main():
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    print(f"[2/5] Loading dataset: {DATASET_PATH}")
-    raw_dataset = load_jsonl_dataset(DATASET_PATH)
+    print(f"[2/5] Loading multilingual CVE/CWE dataset: {DATASET_PATH}")
+    raw_dataset = load_jsonl_dataset(DATASET_PATH).shuffle(seed=42)
+    print(f"      Loaded {len(raw_dataset)} ChatML vulnerability training traces.")
     tokenized_dataset = raw_dataset.map(
         lambda b: format_chat_records(b, tokenizer),
         batched=True,
@@ -68,20 +82,28 @@ def main():
         r=16,
         lora_alpha=32,
         lora_dropout=0.05,
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        target_modules=[
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        ],
     )
     model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
 
     training_args = TrainingArguments(
         output_dir=OUTPUT_DIR,
-        per_device_train_batch_size=1,
+        per_device_train_batch_size=4,
         gradient_accumulation_steps=4,
         learning_rate=2e-4,
-        num_train_epochs=5,
-        warmup_steps=2,
-        logging_steps=2,
-        save_strategy="epoch",
+        max_steps=80,
+        warmup_steps=8,
+        logging_steps=10,
+        save_strategy="no",
         bf16=True,
         optim="adamw_torch",
         report_to="none",
@@ -92,16 +114,19 @@ def main():
         model=model,
         args=training_args,
         train_dataset=tokenized_dataset,
-        data_collator=DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8, return_tensors="pt"),
+        data_collator=DataCollatorForSeq2Seq(
+            tokenizer, pad_to_multiple_of=8, return_tensors="pt"
+        ),
     )
 
-    print("[5/5] Commencing LoRA fine-tuning...")
+    print("[5/5] Commencing LoRA v2 multilingual fine-tuning...")
     trainer.train()
 
-    print(f"Saving fine-tuned LoRA weights to: {OUTPUT_DIR}")
+    print(f"Saving fine-tuned LoRA v2 weights to: {OUTPUT_DIR}")
     model.save_pretrained(OUTPUT_DIR)
     tokenizer.save_pretrained(OUTPUT_DIR)
-    print("Fine-tuning completed successfully!")
+    print("Fine-tuning v2 completed successfully!")
+
 
 if __name__ == "__main__":
     main()

@@ -1,4 +1,4 @@
-# Code Security Auditor - Push LoRA Adapter to Hugging Face Hub
+# Code Security Auditor - Push LoRA Adapter to Hugging Face Hub (v2 Multilingual Release)
 # scripts/push_to_hub.py
 
 import argparse
@@ -15,6 +15,12 @@ tags:
 - security
 - code-security
 - vulnerability-detection
+- cve
+- cwe
+- rust
+- java
+- ruby
+- php
 - qwen2.5-coder
 - lora
 - peft
@@ -23,15 +29,17 @@ base_model: Qwen/Qwen2.5-Coder-1.5B-Instruct
 pipeline_tag: text-generation
 ---
 
-# Code Security Auditor (Qwen2.5-Coder-1.5B LoRA)
+# Code Security Auditor v2 (Qwen2.5-Coder-1.5B Multilingual CVE/CWE LoRA)
 
-Fine-tuned on high-fidelity security auditing traces. Analyzes code for critical security vulnerabilities, identifies CWE identifiers and CVSS severities, breaks down adversary exploit vectors, and synthesizes production-ready remediated patches.
+Fine-tuned on **4,568 high-fidelity multilingual CVE/CWE security auditing traces** across **Rust, Java, Ruby, PHP, Python, C/C++, Go, JavaScript/TypeScript, and Solidity**. Analyzes source code for critical security vulnerabilities, identifies MITRE CWE identifiers and CVSS severities, breaks down adversary exploit vectors, and synthesizes production-ready remediated patches.
 
-## Key Capabilities
-- **Vulnerability Identification**: Maps flaws to industry-standard CWE IDs (e.g. CWE-89, CWE-78, CWE-502, CWE-22, CWE-120).
-- **Exploit Vector Explanation**: Details how an adversary weaponizes the vulnerability.
-- **Secure Remediation**: Emits production-hardened replacement code following secure coding guidelines.
-- **Supported Languages**: Python, C/C++, Go, JavaScript/TypeScript, Rust, and Solidity.
+## What's New in v2 (Multilingual CVE/CWE Expansion)
+- **4,568 Validated ChatML Training Traces + 240 Stratified Holdout Traces** (`dataset/train_dataset_multilingual.jsonl`)
+- **Rust (`>1,100 examples`)**: `unsafe` raw pointer dereference & out-of-bounds write (`CWE-787`/`CWE-119`), `Box::from_raw` double-free & use-after-free (`CWE-415`/`CWE-416`), unsound `unsafe impl Send/Sync` data races (`CWE-362`), integer overflow in allocation layouts (`CWE-190`), and uninitialized memory exposure via `Vec::set_len` (`CWE-908` / `CVE-2020-36317`).
+- **Java (`>1,100 examples`)**: JNDI Lookup & Log4Shell injection (`CWE-917` / `CVE-2021-44228`), insecure deserialization via `ObjectInputStream`/Jackson/XStream (`CWE-502`), Spring Expression Language (SpEL) RCE (`CWE-917`), JDBC SQL injection (`CWE-89`), and Zip-Slip / Path Traversal (`CWE-22`).
+- **Ruby (`>1,100 examples`)**: `YAML.load` & `Marshal.load` RCE (`CWE-502` / `CVE-2013-0156`), `Kernel#open` pipe & backtick OS command injection (`CWE-78`), Rails Mass Assignment privilege escalation (`CWE-915`), ERB `.html_safe` / `raw` XSS (`CWE-79`), and ActiveRecord SQL injection (`CWE-89`).
+- **PHP (`>1,100 examples`)**: PHP Object Injection via `unserialize()` (`CWE-502`), Local/Remote File Inclusion LFI/RFI (`CWE-98`), `mysqli_query` SQL injection (`CWE-89`), loose type juggling & magic hash bypass (`CWE-697`), and `system()`/`eval()` command & code injection (`CWE-78`/`CWE-94`).
+- **False-Positive Calibration**: Includes ~15% already-hardened negative control snippets across Rust, Java, Ruby, and PHP.
 
 ## Usage Example
 
@@ -53,14 +61,16 @@ model = AutoModelForCausalLM.from_pretrained(
 model = PeftModel.from_pretrained(model, adapter_id)
 
 code = '''
-def execute_query(user_input):
-    query = f"SELECT * FROM users WHERE name = '{user_input}'"
-    return db.execute(query)
+pub fn copy_packet(src: *const u8, dst: *mut u8, untrusted_len: usize) {
+    unsafe {
+        std::ptr::copy_nonoverlapping(src, dst, untrusted_len);
+    }
+}
 '''
 
 messages = [
     {"role": "system", "content": "You are an expert security auditor and vulnerability research engine. Inspect the provided source code for vulnerabilities, specify the CWE and severity, explain the exploit vector, and provide the production-ready secure patch."},
-    {"role": "user", "content": f"Audit this Python snippet for security vulnerabilities:\\n\\n```python\\n{code}\\n```"}
+    {"role": "user", "content": f"Audit this Rust snippet for security vulnerabilities:\\n\\n```rust\\n{code}\\n```"}
 ]
 
 inputs = tokenizer(tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True), return_tensors="pt").to("cuda")
@@ -70,14 +80,21 @@ print(tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_toke
 
 ## Training Details
 - **Base Model**: `Qwen/Qwen2.5-Coder-1.5B-Instruct`
-- **Method**: Parameter-Efficient Fine-Tuning (PEFT) via LoRA (r=16, alpha=32, target: all linear layers)
-- **Precision**: bfloat16 on NVIDIA RTX 5070 GPU
-- **Dataset**: Curated real-world vulnerability audit scenarios
+- **Method**: Parameter-Efficient Fine-Tuning (PEFT) via LoRA (`r=16`, `lora_alpha=32`, target: `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`)
+- **Precision**: `bfloat16` on NVIDIA GeForce RTX 5070 GPU (Blackwell `sm_120`, PyTorch 2.11+cu128)
+- **Dataset**: 4,568 curated multilingual CVE/CWE vulnerability audit scenarios + 240 evaluation holdout records
 """
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Upload fine-tuned security LoRA adapter to Hugging Face Hub.")
-    parser.add_argument("--repo_id", "-r", type=str, default="shivanshDIMRI/code-security-auditor-qwen", help="Hugging Face repo ID (e.g. username/repo-name)")
+    parser = argparse.ArgumentParser(description="Upload fine-tuned security LoRA v2 adapter to Hugging Face Hub.")
+    parser.add_argument(
+        "--repo_id",
+        "-r",
+        type=str,
+        default="shivanshDIMRI/code-security-auditor-qwen",
+        help="Hugging Face repo ID (e.g. username/repo-name)",
+    )
     parser.add_argument("--private", action="store_true", help="Set repository to private")
     args = parser.parse_args()
 
@@ -94,14 +111,16 @@ def main():
     with open(readme_path, "w", encoding="utf-8") as f:
         f.write(readme_content)
 
-    print(f"[*] Uploading LoRA adapter folder to Hugging Face: {args.repo_id}")
+    print(f"[*] Uploading LoRA v2 adapter folder to Hugging Face: {args.repo_id}")
     api.upload_folder(
         folder_path=ADAPTER_DIR,
         repo_id=args.repo_id,
         repo_type="model",
+        commit_message="feat(v2): release multilingual CVE/CWE LoRA weights (Rust, Java, Ruby, PHP - 4,568 examples)",
         ignore_patterns=["checkpoint-*"],
     )
-    print(f"[+] Successfully published to Hugging Face Hub: https://huggingface.co/{args.repo_id}")
+    print(f"[+] Successfully published v2 to Hugging Face Hub: https://huggingface.co/{args.repo_id}")
+
 
 if __name__ == "__main__":
     main()

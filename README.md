@@ -18,7 +18,12 @@
 - **CWE Identification & CVSS Scoring**: Maps vulnerabilities directly to standardized MITRE CWE IDs (e.g., CWE-89, CWE-78, CWE-502, CWE-22, CWE-120, CWE-918).
 - **Exploit Vector Breakdown**: Detailed explanation of memory layout corruption, timing leak, parameter poisoning, or injection mechanics.
 - **Production-Ready Patching**: Generates secure replacement code following modern best practices (e.g., parameterized queries, memory-safe abstractions, constant-time comparisons).
-- **Multi-Language Coverage**: Python, C/C++, Go, JavaScript/TypeScript, and Solidity smart contracts.
+- **Multi-Language Coverage (v2 Expansion — 4,568+ CVE/CWE Traces)**:
+  - **Rust (`>1,100 traces`)**: `unsafe` pointer dereferencing (`CWE-787`/`CWE-119`), double-free / use-after-free (`CWE-415`/`CWE-416`), unsound `Send`/`Sync` data races (`CWE-362`), integer overflow in allocations (`CWE-190`), and uninitialized memory reads (`CWE-908` / `CVE-2020-36317`).
+  - **Java (`>1,100 traces`)**: JNDI / Log4Shell injection (`CWE-917` / `CVE-2021-44228`), `ObjectInputStream`/Jackson/XStream deserialization (`CWE-502`), SpEL injection (`CWE-917`), JDBC SQLi (`CWE-89`), and Path Traversal (`CWE-22`).
+  - **Ruby (`>1,100 traces`)**: `YAML.load` / `Marshal.load` RCE (`CWE-502` / `CVE-2013-0156`), `Kernel#open` & `%x()` command injection (`CWE-78`), Rails Mass Assignment (`CWE-915`), ERB `.html_safe` XSS (`CWE-79`), and ActiveRecord SQLi (`CWE-89`).
+  - **PHP (`>1,100 traces`)**: `unserialize()` object injection (`CWE-502`), LFI/RFI (`CWE-98`), `mysqli_query` SQLi (`CWE-89`), loose type juggling (`CWE-697`), and `system()`/`eval()` command injection (`CWE-78`/`CWE-94`).
+  - **Core Languages**: Python, C/C++, Go, JavaScript/TypeScript, and Solidity smart contracts.
 
 ---
 
