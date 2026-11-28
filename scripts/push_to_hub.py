@@ -77,7 +77,7 @@ print(tokenizer.decode(outputs[0][inputs.input_ids.shape[1]:], skip_special_toke
 
 def main():
     parser = argparse.ArgumentParser(description="Upload fine-tuned security LoRA adapter to Hugging Face Hub.")
-    parser.add_argument("--repo_id", "-r", type=str, default="shiv677/code-security-auditor-qwen", help="Hugging Face repo ID (e.g. username/repo-name)")
+    parser.add_argument("--repo_id", "-r", type=str, default="shivanshDIMRI/code-security-auditor-qwen", help="Hugging Face repo ID (e.g. username/repo-name)")
     parser.add_argument("--private", action="store_true", help="Set repository to private")
     args = parser.parse_args()
 
@@ -89,7 +89,7 @@ def main():
     api = HfApi()
     create_repo(repo_id=args.repo_id, exist_ok=True, private=args.private, repo_type="model")
 
-    readme_content = MODEL_CARD_TEMPLATE.format(repo_id=args.repo_id)
+    readme_content = MODEL_CARD_TEMPLATE.replace("{repo_id}", args.repo_id)
     readme_path = os.path.join(ADAPTER_DIR, "README.md")
     with open(readme_path, "w", encoding="utf-8") as f:
         f.write(readme_content)
@@ -99,6 +99,7 @@ def main():
         folder_path=ADAPTER_DIR,
         repo_id=args.repo_id,
         repo_type="model",
+        ignore_patterns=["checkpoint-*"],
     )
     print(f"[+] Successfully published to Hugging Face Hub: https://huggingface.co/{args.repo_id}")
 
