@@ -1,0 +1,9 @@
+- id: code-security-auditor
+  name: Code Security Auditor (Qwen2.5-Coder LoRA)
+  description: Audit staged source code files for CWE security vulnerabilities and generate remediated patches using python scripts/audit.py.
+  entry: python scripts/audit.py --file
+  language: python
+  types: [text]
+  files: \.(py|rs|java|rb|php|c|cpp|h|hpp|js|ts|go)$
+  pass_filenames: true
+  require_serial: true

@@ -31,7 +31,14 @@ pipeline_tag: text-generation
 
 # Code Security Auditor v2 (Qwen2.5-Coder-1.5B Multilingual CVE/CWE LoRA)
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/shiv677/code-security-auditor/blob/main/demo.ipynb)
+[![Security Audit CI](https://github.com/shiv677/code-security-auditor/actions/workflows/security-audit.yml/badge.svg)](https://github.com/shiv677/code-security-auditor/actions/workflows/security-audit.yml)
+[![GitHub Repository](https://img.shields.io/badge/GitHub-shiv677%2Fcode--security--auditor-181717.svg?logo=github)](https://github.com/shiv677/code-security-auditor)
+
 Fine-tuned on **4,568 high-fidelity multilingual CVE/CWE security auditing traces** across **Rust, Java, Ruby, PHP, Python, C/C++, Go, JavaScript/TypeScript, and Solidity**. Analyzes source code for critical security vulnerabilities, identifies MITRE CWE identifiers and CVSS severities, breaks down adversary exploit vectors, and synthesizes production-ready remediated patches.
+
+- **1-Click Interactive Google Colab Demo**: [Launch `demo.ipynb` in Colab](https://colab.research.google.com/github/shiv677/code-security-auditor/blob/main/demo.ipynb)
+- **Automated CI/CD & Pre-Commit Bot**: Ships with GitHub Actions workflow (`.github/workflows/security-audit.yml`) and pre-commit integration (`.pre-commit-hooks.yaml`) at [github.com/shiv677/code-security-auditor](https://github.com/shiv677/code-security-auditor)
 
 ## What's New in v2 (Multilingual CVE/CWE Expansion)
 - **4,568 Validated ChatML Training Traces + 240 Stratified Holdout Traces** (`dataset/train_dataset_multilingual.jsonl`)
