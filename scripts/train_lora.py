@@ -35,7 +35,9 @@ def format_chat_records(batch, tokenizer):
             add_generation_prompt=False,
         )
         texts.append(formatted)
-    return tokenizer(texts, truncation=True, max_length=1536)
+    encodings = tokenizer(texts, truncation=True, max_length=1536)
+    encodings["labels"] = [ids.copy() for ids in encodings["input_ids"]]
+    return encodings
 
 def main():
     print(f"[1/5] Loading tokenizer: {BASE_MODEL}")
@@ -77,7 +79,7 @@ def main():
         gradient_accumulation_steps=4,
         learning_rate=2e-4,
         num_train_epochs=5,
-        warmup_ratio=0.1,
+        warmup_steps=2,
         logging_steps=2,
         save_strategy="epoch",
         bf16=True,
