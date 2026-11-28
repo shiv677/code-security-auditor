@@ -1,0 +1,105 @@
+# Code Security Auditor - Qwen2.5-Coder LoRA Fine-Tuning
+# scripts/train_lora.py
+
+import json
+import os
+import torch
+from datasets import Dataset
+from peft import LoraConfig, get_peft_model, TaskType
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    TrainingArguments,
+    Trainer,
+    DataCollatorForSeq2Seq,
+)
+
+BASE_MODEL = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
+DATASET_PATH = os.path.join(os.path.dirname(__file__), "..", "dataset", "train_dataset.jsonl")
+OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "output", "qwen2.5-coder-security-lora")
+
+def load_jsonl_dataset(filepath):
+    records = []
+    with open(filepath, "r", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                records.append(json.loads(line))
+    return Dataset.from_list(records)
+
+def format_chat_records(batch, tokenizer):
+    texts = []
+    for messages in batch["messages"]:
+        formatted = tokenizer.apply_chat_template(
+            messages,
+            tokenize=False,
+            add_generation_prompt=False,
+        )
+        texts.append(formatted)
+    return tokenizer(texts, truncation=True, max_length=1536)
+
+def main():
+    print(f"[1/5] Loading tokenizer: {BASE_MODEL}")
+    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, trust_remote_code=True)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    print(f"[2/5] Loading dataset: {DATASET_PATH}")
+    raw_dataset = load_jsonl_dataset(DATASET_PATH)
+    tokenized_dataset = raw_dataset.map(
+        lambda b: format_chat_records(b, tokenizer),
+        batched=True,
+        remove_columns=["messages"],
+    )
+
+    print(f"[3/5] Loading base model on RTX 5070 in bfloat16: {BASE_MODEL}")
+    model = AutoModelForCausalLM.from_pretrained(
+        BASE_MODEL,
+        torch_dtype=torch.bfloat16,
+        device_map="cuda",
+        trust_remote_code=True,
+    )
+    model.enable_input_require_grads()
+
+    print("[4/5] Attaching LoRA adapter (r=16, alpha=32)")
+    lora_config = LoraConfig(
+        task_type=TaskType.CAUSAL_LM,
+        r=16,
+        lora_alpha=32,
+        lora_dropout=0.05,
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    )
+    model = get_peft_model(model, lora_config)
+    model.print_trainable_parameters()
+
+    training_args = TrainingArguments(
+        output_dir=OUTPUT_DIR,
+        per_device_train_batch_size=1,
+        gradient_accumulation_steps=4,
+        learning_rate=2e-4,
+        num_train_epochs=5,
+        warmup_ratio=0.1,
+        logging_steps=2,
+        save_strategy="epoch",
+        bf16=True,
+        optim="adamw_torch",
+        report_to="none",
+        dataloader_pin_memory=False,
+    )
+
+    trainer = Trainer(
+        model=model,
+        args=training_args,
+        train_dataset=tokenized_dataset,
+        data_collator=DataCollatorForSeq2Seq(tokenizer, pad_to_multiple_of=8, return_tensors="pt"),
+    )
+
+    print("[5/5] Commencing LoRA fine-tuning...")
+    trainer.train()
+
+    print(f"Saving fine-tuned LoRA weights to: {OUTPUT_DIR}")
+    model.save_pretrained(OUTPUT_DIR)
+    tokenizer.save_pretrained(OUTPUT_DIR)
+    print("Fine-tuning completed successfully!")
+
+if __name__ == "__main__":
+    main()
