@@ -5,7 +5,7 @@ import json
 import os
 import torch
 from datasets import Dataset
-from peft import LoraConfig, get_peft_model, TaskType
+from peft import LoraConfig, PeftModel, get_peft_model, TaskType
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -47,7 +47,7 @@ def format_chat_records(batch, tokenizer):
             add_generation_prompt=False,
         )
         texts.append(formatted)
-    encodings = tokenizer(texts, truncation=True, max_length=768)
+    encodings = tokenizer(texts, truncation=True, max_length=640)
     encodings["labels"] = [ids.copy() for ids in encodings["input_ids"]]
     return encodings
 
@@ -76,33 +76,38 @@ def main():
     )
     model.enable_input_require_grads()
 
-    print("[4/5] Attaching LoRA adapter (r=16, alpha=32)")
-    lora_config = LoraConfig(
-        task_type=TaskType.CAUSAL_LM,
-        r=16,
-        lora_alpha=32,
-        lora_dropout=0.05,
-        target_modules=[
-            "q_proj",
-            "k_proj",
-            "v_proj",
-            "o_proj",
-            "gate_proj",
-            "up_proj",
-            "down_proj",
-        ],
-    )
-    model = get_peft_model(model, lora_config)
+    adapter_cfg_path = os.path.join(OUTPUT_DIR, "adapter_config.json")
+    if os.path.exists(adapter_cfg_path):
+        print(f"[4/5] Continuing from existing LoRA v1 adapter at: {OUTPUT_DIR}")
+        model = PeftModel.from_pretrained(model, OUTPUT_DIR, is_trainable=True)
+    else:
+        print("[4/5] Attaching fresh LoRA adapter (r=16, alpha=32)")
+        lora_config = LoraConfig(
+            task_type=TaskType.CAUSAL_LM,
+            r=16,
+            lora_alpha=32,
+            lora_dropout=0.05,
+            target_modules=[
+                "q_proj",
+                "k_proj",
+                "v_proj",
+                "o_proj",
+                "gate_proj",
+                "up_proj",
+                "down_proj",
+            ],
+        )
+        model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
 
     training_args = TrainingArguments(
         output_dir=OUTPUT_DIR,
-        per_device_train_batch_size=4,
-        gradient_accumulation_steps=4,
+        per_device_train_batch_size=2,
+        gradient_accumulation_steps=1,
         learning_rate=2e-4,
-        max_steps=80,
-        warmup_steps=8,
-        logging_steps=10,
+        max_steps=160,
+        warmup_steps=10,
+        logging_steps=20,
         save_strategy="no",
         bf16=True,
         optim="adamw_torch",
@@ -119,7 +124,7 @@ def main():
         ),
     )
 
-    print("[5/5] Commencing LoRA v2 multilingual fine-tuning...")
+    print("[5/5] Commencing LoRA v2 multilingual fine-tuning on RTX 5070...")
     trainer.train()
 
     print(f"Saving fine-tuned LoRA v2 weights to: {OUTPUT_DIR}")

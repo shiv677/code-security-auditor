@@ -6,13 +6,13 @@
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-brightgreen.svg)
 ![PyTorch 2.11+cu128](https://img.shields.io/badge/PyTorch-2.11.0%2Bcu128-orange.svg)
 ![CUDA sm_120](https://img.shields.io/badge/NVIDIA-RTX_5070-76B900.svg)
-![Hugging Face](https://img.shields.io/badge/Hugging_Face-PEFT_LoRA-FFD21E.svg)
+![Hugging Face](https://img.shields.io/badge/Hugging_Face-shivanshDIMRI%2Fcode--security--auditor--qwen-FFD21E.svg)
 
 ---
 
 ## 📌 Overview
 
-**Code Security Auditor** is an autonomous vulnerability research assistant fine-tuned on top of Alibaba Cloud's `Qwen/Qwen2.5-Coder-1.5B-Instruct`. It analyzes raw source code across multiple languages, detects critical security vulnerabilities, explains the attacker's weaponization path, and outputs production-ready secure patches.
+**Code Security Auditor** is an autonomous vulnerability research assistant fine-tuned on top of Alibaba Cloud's `Qwen/Qwen2.5-Coder-1.5B-Instruct`. Available on Hugging Face at [**shivanshDIMRI/code-security-auditor-qwen**](https://huggingface.co/shivanshDIMRI/code-security-auditor-qwen). It analyzes raw source code across multiple languages, detects critical security vulnerabilities, explains the attacker's weaponization path, and outputs production-ready secure patches.
 
 ### Key Capabilities
 - **CWE Identification & CVSS Scoring**: Maps vulnerabilities directly to standardized MITRE CWE IDs (e.g., CWE-89, CWE-78, CWE-502, CWE-22, CWE-120, CWE-918).
@@ -95,8 +95,10 @@ hf auth login
 
 Upload adapter and auto-generated model card:
 ```bash
-python scripts/push_to_hub.py --repo_id shiv677/code-security-auditor-qwen
+python scripts/push_to_hub.py --repo_id shivanshDIMRI/code-security-auditor-qwen
 ```
+
+Live Hub Model: [https://huggingface.co/shivanshDIMRI/code-security-auditor-qwen](https://huggingface.co/shivanshDIMRI/code-security-auditor-qwen)
 
 ---
 
@@ -114,17 +116,20 @@ python tests/test_auditor.py
 ```text
 code-security-auditor/
 ├── dataset/
-│   ├── train_dataset.jsonl      # High-fidelity vulnerability audit traces (ChatML)
-│   └── eval_dataset.jsonl       # Holdout evaluation set across C++, Go, Solidity
+│   ├── build_multilingual_dataset.py # Generator for 4,500+ CVE traces (Rust, Java, Ruby, PHP)
+│   ├── train_dataset.jsonl           # Core vulnerability audit traces (ChatML)
+│   ├── train_dataset_multilingual.jsonl # Expanded multilingual CVE/CWE dataset
+│   ├── eval_dataset.jsonl            # Holdout evaluation set across C++, Go, Solidity
+│   └── eval_dataset_multilingual.jsonl # Multilingual holdout evaluation set
 ├── scripts/
-│   ├── train_lora.py            # LoRA fine-tuning training script (PyTorch + PEFT)
-│   ├── audit.py                 # CLI inference engine for live code reviews
-│   └── push_to_hub.py           # Hugging Face Hub publisher with automated Model Card
+│   ├── train_lora.py                 # LoRA fine-tuning training script (PyTorch + PEFT)
+│   ├── audit.py                      # CLI inference engine for live code reviews
+│   └── push_to_hub.py                # Hugging Face Hub publisher with automated Model Card
 ├── tests/
-│   └── test_auditor.py          # Automated verification test suite
-├── .gitignore                   # Ignores large model weights, cache, and checkpoints
-├── LICENSE                      # MIT License
-└── README.md                    # Comprehensive documentation & Model Card
+│   └── test_auditor.py               # Automated verification test suite (4/4 passing)
+├── .gitignore                        # Ignores large model weights, cache, and checkpoints
+├── LICENSE                           # MIT License
+└── README.md                         # Comprehensive documentation & Model Card
 ```
 
 ---
